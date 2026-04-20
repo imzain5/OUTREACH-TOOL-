@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Twitter Outreach Engine</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f;
+    --bg2: #181818;
+    --bg3: #222222;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f0;
+    --text2: #999;
+    --text3: #555;
+    --accent: #1d9bf0;
+    --accent-dim: rgba(29,155,240,0.12);
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.12);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245,158,11,0.12);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --purple: #a78bfa;
+    --purple-dim: rgba(167,139,250,0.12);
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  input, select, textarea, button {
+    font-family: inherit; font-size: 13px; color: var(--text);
+    background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 8px 12px; outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; line-height: 1.6; }
+  button {
+    cursor: pointer; background: var(--bg3); border: 1px solid var(--border2);
+    color: var(--text); transition: all 0.15s;
+  }
+  button:hover { background: var(--bg2); border-color: var(--border2); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+  button.primary:hover { opacity: 0.88; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  select option { background: var(--bg3); }
+
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .sidebar {
+    background: var(--bg2); border-right: 1px solid var(--border);
+    padding: 24px 0; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+  }
+  .sidebar-logo { padding: 0 20px 24px; border-bottom: 1px solid var(--border); }
+  .sidebar-logo .logo-mark { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: -0.5px; }
+  .sidebar-logo .logo-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .nav { padding: 16px 12px; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    border-radius: var(--radius-sm); color: var(--text2); font-size: 13px; cursor: pointer;
+    margin-bottom: 2px; transition: all 0.15s; border: none; background: none; width: 100%; text-align: left;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: var(--accent-dim); color: var(--accent); }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .nav-section { font-size: 10px; color: var(--text3); padding: 12px 12px 6px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .sidebar-status { padding: 16px 20px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text3); }
+  .status-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .dot-green { background: var(--green); }
+  .dot-amber { background: var(--amber); }
+  .dot-red { background: var(--red); }
+  .dot-gray { background: var(--text3); }
+
+  .main { overflow-y: auto; }
+  .page { display: none; padding: 32px 36px; max-width: 900px; }
+  .page.active { display: block; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+  .page-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  .metric { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .metric-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .metric-val { font-size: 28px; font-weight: 600; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: space-between; }
+  .card-body { padding: 20px; }
+
+  .keyword-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .keyword-tag {
+    font-size: 12px; padding: 4px 10px; background: var(--accent-dim);
+    border: 1px solid rgba(29,155,240,0.2); border-radius: 20px;
+    color: var(--accent); display: flex; align-items: center; gap: 6px;
+  }
+  .keyword-tag button { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 15px; line-height: 1; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; }
+  .filters select { flex: 1; }
+
+  .lead-card {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 20px; margin-bottom: 10px; transition: border-color 0.15s;
+  }
+  .lead-card:hover { border-color: var(--border2); }
+  .lead-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+  .lead-info { flex: 1; min-width: 0; }
+  .lead-name { font-size: 14px; font-weight: 500; }
+  .lead-handle { font-size: 12px; color: var(--text3); }
+  .lead-stats { font-size: 12px; color: var(--text2); margin-top: 3px; }
+  .badges { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 20px; }
+  .badge-blue { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(29,155,240,0.2); }
+  .badge-green { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+  .badge-amber { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+  .badge-purple { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(167,139,250,0.2); }
+  .badge-gray { background: var(--bg3); color: var(--text3); border: 1px solid var(--border); }
+  .score-display { text-align: right; flex-shrink: 0; }
+  .score-num { font-size: 24px; font-weight: 700; }
+  .score-label { font-size: 10px; color: var(--text3); }
+
+  .tweet-box { background: var(--bg3); border-left: 2px solid var(--border2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 14px; font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 12px; }
+  .tweet-label { font-size: 10px; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  .dm-draft { display: none; margin-bottom: 12px; }
+  .dm-draft textarea { width: 100%; min-height: 90px; }
+  .dm-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .dm-actions button, .dm-actions a { flex: 1; font-size: 12px; padding: 7px; text-align: center; text-decoration: none; color: var(--text); border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--bg3); cursor: pointer; transition: all 0.15s; }
+  .dm-actions a:hover, .dm-actions button:hover { background: var(--bg2); }
+
+  .lead-actions { display: flex; gap: 6px; align-items: center; }
+  .lead-actions button { font-size: 12px; padding: 6px 14px; }
+  .lead-actions .spacer { flex: 1; }
+
+  .notion-badge { font-size: 11px; padding: 3px 8px; border-radius: 4px; background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(167,139,250,0.2); }
+
+  .progress-bar { height: 2px; background: var(--bg3); border-radius: 2px; overflow: hidden; margin: 12px 0; display: none; }
+  .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+
+  .empty { text-align: center; padding: 60px 20px; color: var(--text3); }
+  .empty-icon { font-size: 32px; margin-bottom: 12px; }
+  .empty-title { font-size: 15px; color: var(--text2); margin-bottom: 6px; }
+  .empty-sub { font-size: 13px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 5px; }
+  .form-group input, .form-group select, .form-group textarea { width: 100%; }
+  .form-tip { font-size: 11px; color: var(--text3); margin-top: 4px; line-height: 1.5; }
+
+  .notion-guide { background: var(--purple-dim); border: 1px solid rgba(167,139,250,0.2); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; }
+  .notion-guide h3 { font-size: 14px; font-weight: 500; color: var(--purple); margin-bottom: 8px; }
+  .notion-guide ol { padding-left: 18px; font-size: 13px; color: var(--text2); line-height: 2; }
+  .notion-guide a { color: var(--accent); }
+  .notion-guide code { background: var(--bg3); padding: 1px 6px; border-radius: 4px; font-size: 12px; color: var(--text); }
+
+  .crm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .crm-table th { text-align: left; padding: 10px 12px; color: var(--text3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--border); font-weight: 500; }
+  .crm-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .crm-table tr:last-child td { border-bottom: none; }
+  .crm-table tr:hover td { background: var(--bg3); }
+
+  .status-select { font-size: 11px; padding: 4px 8px; border-radius: 4px; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 12px 18px; font-size: 13px; z-index: 100; display: none; animation: slide-in 0.2s ease; }
+  @keyframes slide-in { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .search-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .search-row input { flex: 2; }
+  .search-row select { flex: 1; }
+  .search-row button { flex: 0 0 auto; }
+
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">Outreach.ai</div>
+      <div class="logo-sub">Twitter lead generation</div>
+    </div>
+    <nav class="nav">
+      <div class="nav-section">Search</div>
+      <button class="nav-item active" onclick="showPage('search', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Find Leads
+      </button>
+      <div class="nav-section">Outreach</div>
+      <button class="nav-item" onclick="showPage('leads', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Leads <span id="lead-badge" style="margin-left:auto; background:var(--accent); color:#fff; font-size:10px; padding:1px 6px; border-radius:20px; display:none;"></span>
+      </button>
+      <button class="nav-item" onclick="showPage('crm', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        CRM Tracker
+      </button>
+      <div class="nav-section">Settings</div>
+      <button class="nav-item" onclick="showPage('config', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+        Config
+      </button>
+    </nav>
+    <div class="sidebar-status">
+      <div class="status-row"><div class="dot" id="dot-twitter"></div><span id="status-twitter">Twitter API: not set</span></div>
+      <div class="status-row"><div class="dot" id="dot-notion"></div><span id="status-notion">Notion: not set</span></div>
+      <div class="status-row"><div class="dot dot-green"></div><span>AI: ready</span></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- SEARCH PAGE -->
+    <div class="page active" id="page-search">
+      <div class="page-header">
+        <div class="page-title">Find Leads</div>
+        <div class="page-sub">Search Twitter for potential customers, qualify with AI, push to Notion CRM</div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><div class="metric-label">Found</div><div class="metric-val" id="m-found">0</div><div class="metric-sub">this session</div></div>
+        <div class="metric"><div class="metric-label">High quality</div><div class="metric-val" id="m-hq" style="color:var(--green)">0</div><div class="metric-sub">score 70+</div></div>
+        <div class="metric"><div class="metric-label">DMs drafted</div><div class="metric-val" id="m-dm">0</div><div class="metric-sub">by AI</div></div>
+        <div class="metric"><div class="metric-label">Pushed to Notion</div><div class="metric-val" id="m-notion" style="color:var(--purple)">0</div><div class="metric-sub">CRM entries</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">Keywords to search</div>
+        <div class="card-body">
+          <div class="search-row">
+            <input type="text" id="kw-input" placeholder='e.g. "need automation tool", "tired of manual work"' onkeydown="if(event.key==='Enter')addKeyword()" />
+            <button onclick="addKeyword()">+ Add</button>
+          </div>
+          <div class="keyword-tags" id="keyword-tags"></div>
+          <div style="font-size:12px; color:var(--text3); margin-top:10px;">
+            Tip: use phrases your ideal customers would actually tweet. Pain points work best.
+          </div>
+        </div>
+      </div>
+
+      <div class="grid3">
+        <div class="form-group">
+          <label class="form-label">Min followers</label>
+          <select id="min-followers" style="width:100%">
+            <option value="0">Any</option>
+            <option value="500" selected>500+</option>
+            <option value="1000">1,000+</option>
+            <option value="5000">5,000+</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Account type signal</label>
+          <select id="acc-type" style="width:100%">
+            <option value="any">Any</option>
+            <option value="business" selected>Business / founder</option>
+            <option value="agency">Agency</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Max results</label>
+          <select id="result-limit" style="width:100%">
+            <option value="10">10 leads</option>
+            <option value="25" selected>25 leads</option>
+            <option value="50">50 leads</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="progress-bar" id="prog-bar"><div class="progress-fill" id="prog-fill"></div></div>
+
+      <button class="primary" id="search-btn" onclick="runSearch()" style="width:100%; padding:12px; font-size:14px;">
+        Find leads on Twitter
+      </button>
+      <div style="font-size:12px; color:var(--text3); margin-top:8px; text-align:center;" id="search-status">
+        Add your Twitter Bearer Token in Config to start. AI qualification runs automatically.
+      </div>
+    </div>
+
+    <!-- LEADS PAGE -->
+    <div class="page" id="page-leads">
+      <div class="page-header">
+        <div class="page-title">Leads</div>
+        <div class="page-sub">Review AI-qualified leads, edit DMs, push to Notion CRM</div>
+      </div>
+      <div class="filters">
+        <select id="f-score" onchange="renderLeads()"><option value="0">All scores</option><option value="70">High (70+)</option><option value="50">Medium+ (50+)</option></select>
+        <select id="f-dm" onchange="renderLeads()"><option value="all">All leads</option><option value="open">DM open only</option></select>
+        <button onclick="exportCSV()" style="margin-left:auto;">Export CSV</button>
+        <button onclick="pushAllToNotion()" style="color:var(--purple); border-color:rgba(167,139,250,0.3);">Push all to Notion</button>
+      </div>
+      <div id="leads-container">
+        <div class="empty">
+          <div class="empty-icon">🎯</div>
+          <div class="empty-title">No leads yet</div>
+          <div class="empty-sub">Go to Find Leads and run a search</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CRM PAGE -->
+    <div class="page" id="page-crm">
+      <div class="page-header">
+        <div class="page-title">CRM Tracker</div>
+        <div class="page-sub">Track outreach status. Synced with your Notion database.</div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          Pipeline
+          <a id="notion-db-link" href="#" target="_blank" style="font-size:12px; color:var(--accent); text-decoration:none; display:none;">Open in Notion →</a>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Lead</th>
+                <th>Score</th>
+                <th>Industry</th>
+                <th>DM</th>
+                <th>Status</th>
+                <th>Notion</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="crm-tbody">
+              <tr><td colspan="7" style="text-align:center; color:var(--text3); padding:40px;">No leads tracked yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONFIG PAGE -->
+    <div class="page" id="page-config">
+      <div class="page-header">
+        <div class="page-title">Config</div>
+        <div class="page-sub">Connect APIs and define your outreach settings</div>
+      </div>
+
+      <div class="notion-guide">
+        <h3>How to connect Notion (5 mins)</h3>
+        <ol>
+          <li>Go to <a href="https://www.notion.so/my-integrations" target="_blank">notion.so/my-integrations</a> → New integration → copy the <code>Internal Integration Token</code></li>
+          <li>Create a new Notion page and add a full-page database to it</li>
+          <li>Click ··· → Connections → Add your integration</li>
+          <li>Copy the database ID from the URL: notion.so/your-workspace/<code>[DATABASE_ID]</code>?v=...</li>
+          <li>Paste both below and hit Save</li>
+        </ol>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-header">Twitter API</div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Bearer Token</label>
+              <input type="password" id="cfg-bearer" placeholder="AAAAAAAAAAAAAAAAAAAAAa..." style="width:100%;" />
+              <div class="form-tip">Free at developer.twitter.com. Basic plan ($100/mo) gives 500k reads/month.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Search language</label>
+              <select id="cfg-lang" style="width:100%">
+                <option value="en" selected>English</option>
+                <option value="ar">Arabic</option>
+                <option value="any">Any language</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Notion CRM</div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Integration Token</label>
+              <input type="password" id="cfg-notion-token" placeholder="secret_..." style="width:100%;" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Database ID</label>
+              <input type="text" id="cfg-notion-db" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" style="width:100%;" />
+              <div class="form-tip">32-char ID from your database page URL</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Your services</div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">What you offer</label>
+              <textarea id="cfg-offer" placeholder="I build AI-powered automation tools and web apps — chatbots, workflow automation, custom dashboards for businesses." style="width:100%; min-height:80px;"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Target customer</label>
+              <textarea id="cfg-target" placeholder="Founders, solopreneurs, and ops teams doing repetitive work manually who want to save time and scale." style="width:100%; min-height:80px;"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">DM generation</div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">DM instructions for AI</label>
+              <textarea id="cfg-dm-prompt" placeholder="Write a casual, non-salesy DM in 3 sentences max. Reference something specific from their tweet. Mention I build AI automation tools. End with a soft question." style="width:100%; min-height:120px;"></textarea>
+            </div>
+            <div class="form-tip">The AI reads the lead's tweet and bio and personalizes each DM using these instructions.</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="primary" onclick="saveConfig()" style="margin-top:8px; padding:10px 28px;">Save config</button>
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── STATE ──
+  let leads = [];
+  let keywords = ['need automation', 'automate my workflow', 'need a developer'];
+  let notionPushed = new Set();
+  let crmStatuses = {};
+  let notionPageIds = {};
+
+  const COLORS = [
+    ['#1d9bf0','rgba(29,155,240,0.15)'],
+    ['#a78bfa','rgba(167,139,250,0.15)'],
+    ['#22c55e','rgba(34,197,94,0.15)'],
+    ['#f59e0b','rgba(245,158,11,0.15)'],
+    ['#ef4444','rgba(239,68,68,0.15)'],
+  ];
+
+  const DEMO_LEADS = [
+    { id:1, name:"Alex Carter", handle:"alexcarter_ceo", followers:2840, bio:"Founder @BuildStack | bootstrapped | automating everything", tweet:"We're wasting 3 hours/day on manual data entry. If anyone knows a good automation solution, DM me", painScore:92, dmOpen:true, tags:["Founder","Pain point","DM open"], industry:"SaaS", dmDraft:"" },
+    { id:2, name:"Sara Malik", handle:"saramalik_ops", followers:1120, bio:"Head of Ops at a 12-person agency.", tweet:"Genuinely considering hiring a developer to automate our reporting. Client reports take forever manually", painScore:85, dmOpen:true, tags:["Decision maker","High intent","DM open"], industry:"Agency", dmDraft:"" },
+    { id:3, name:"James Teo", handle:"jamesteo", followers:6500, bio:"Investor. Helping founders build smarter. Ex-Google.", tweet:"The best founders I know automate the boring stuff early. Hire for leverage.", painScore:61, dmOpen:false, tags:["Influencer","Warm signal"], industry:"VC", dmDraft:"" },
+    { id:4, name:"Nina Osei", handle:"ninaosei_builds", followers:890, bio:"Building a fintech app solo. Designer + developer + CEO lol", tweet:"I need a chatbot for my app. Building it myself is taking too long. Who does this well?", painScore:88, dmOpen:true, tags:["Solo founder","High intent","DM open"], industry:"Fintech", dmDraft:"" },
+    { id:5, name:"Tom Brewer", handle:"tombrewer_mktg", followers:3200, bio:"Marketing director at a mid-size e-commerce brand.", tweet:"Has anyone automated their email + CRM workflows? Using 4 tools and it's a mess", painScore:74, dmOpen:true, tags:["Director","Tool pain","DM open"], industry:"E-commerce", dmDraft:"" },
+  ];
+
+  // ── NAV ──
+  function showPage(id, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    el.classList.add('active');
+    if (id === 'crm') renderCRM();
+  }
+
+  // ── KEYWORDS ──
+  function addKeyword() {
+    const input = document.getElementById('kw-input');
+    const val = input.value.trim();
+    if (!val || keywords.includes(val)) { input.value = ''; return; }
+    keywords.push(val);
+    input.value = '';
+    renderKeywords();
+  }
+  function removeKeyword(i) { keywords.splice(i, 1); renderKeywords(); }
+  function renderKeywords() {
+    document.getElementById('keyword-tags').innerHTML = keywords.map((k, i) =>
+      `<div class="keyword-tag">${k}<button onclick="removeKeyword(${i})">×</button></div>`
+    ).join('');
+  }
+
+  // ── CONFIG ──
+  function saveConfig() {
+    localStorage.setItem('oe_bearer', document.getElementById('cfg-bearer').value.trim());
+    localStorage.setItem('oe_notion_token', document.getElementById('cfg-notion-token').value.trim());
+    localStorage.setItem('oe_notion_db', document.getElementById('cfg-notion-db').value.trim());
+    localStorage.setItem('oe_offer', document.getElementById('cfg-offer').value);
+    localStorage.setItem('oe_target', document.getElementById('cfg-target').value);
+    localStorage.setItem('oe_dm_prompt', document.getElementById('cfg-dm-prompt').value);
+    updateStatusDots();
+    toast('Config saved');
+  }
+  function loadConfig() {
+    document.getElementById('cfg-bearer').value = localStorage.getItem('oe_bearer') || '';
+    document.getElementById('cfg-notion-token').value = localStorage.getItem('oe_notion_token') || '';
+    document.getElementById('cfg-notion-db').value = localStorage.getItem('oe_notion_db') || '';
+    document.getElementById('cfg-offer').value = localStorage.getItem('oe_offer') || '';
+    document.getElementById('cfg-target').value = localStorage.getItem('oe_target') || '';
+    document.getElementById('cfg-dm-prompt').value = localStorage.getItem('oe_dm_prompt') || '';
+    updateStatusDots();
+  }
+  function updateStatusDots() {
+    const bearer = localStorage.getItem('oe_bearer');
+    const notion = localStorage.getItem('oe_notion_token');
+    const tDot = document.getElementById('dot-twitter');
+    const nDot = document.getElementById('dot-notion');
+    tDot.className = 'dot ' + (bearer ? 'dot-green' : 'dot-amber');
+    document.getElementById('status-twitter').textContent = 'Twitter: ' + (bearer ? 'connected' : 'not set');
+    nDot.className = 'dot ' + (notion ? 'dot-green' : 'dot-gray');
+    document.getElementById('status-notion').textContent = 'Notion: ' + (notion ? 'connected' : 'not set');
+    const dbId = localStorage.getItem('oe_notion_db');
+    if (dbId) {
+      const link = document.getElementById('notion-db-link');
+      link.href = 'https://notion.so/' + dbId;
+      link.style.display = '';
+    }
+  }
+
+  // ── SEARCH ──
+  async function runSearch() {
+    if (!keywords.length) { toast('Add at least one keyword first'); return; }
+    const btn = document.getElementById('search-btn');
+    btn.disabled = true; btn.textContent = 'Searching...';
+    const status = document.getElementById('search-status');
+    const bearer = localStorage.getItem('oe_bearer');
+
+    const bar = document.getElementById('prog-bar');
+    const fill = document.getElementById('prog-fill');
+    bar.style.display = 'block';
+    let prog = 0;
+    const iv = setInterval(() => { prog = Math.min(prog + Math.random() * 12, 85); fill.style.width = prog + '%'; }, 350);
+
+    status.textContent = bearer ? 'Searching Twitter...' : 'No token — loading demo leads...';
+
+    await new Promise(r => setTimeout(r, 2000));
+
+    if (bearer) {
+      try {
+        const q = keywords.map(k => `"${k}"`).join(' OR ') + ' -is:retweet lang:en';
+        const resp = await fetch(`/api/twitter-search?q=${encodeURIComponent(q)}&max=${document.getElementById('result-limit').value}`, {
+          headers: { 'x-bearer': bearer }
+        });
+        if (resp.ok) {
+          leads = await resp.json();
+        } else { leads = DEMO_LEADS; }
+      } catch(e) { leads = DEMO_LEADS; }
+    } else {
+      leads = JSON.parse(JSON.stringify(DEMO_LEADS));
+    }
+
+    status.textContent = 'Qualifying leads with AI...';
+    await qualifyWithAI();
+
+    clearInterval(iv);
+    fill.style.width = '100%';
+    await new Promise(r => setTimeout(r, 300));
+    bar.style.display = 'none'; fill.style.width = '0%';
+
+    updateMetrics();
+    btn.disabled = false; btn.textContent = 'Find leads on Twitter';
+    status.textContent = `Found ${leads.length} leads. ${leads.filter(l => l.painScore >= 70).length} high quality.`;
+
+    const badge = document.getElementById('lead-badge');
+    badge.textContent = leads.length; badge.style.display = '';
+
+    toast(`${leads.length} leads found, AI-qualified`);
+  }
+
+  async function qualifyWithAI() {
+    const offer = localStorage.getItem('oe_offer') || 'I build AI automation tools and web apps';
+    const dmPrompt = localStorage.getItem('oe_dm_prompt') || 'Write a casual 3-sentence DM. Reference their tweet. End with a soft question. No hard sell.';
+
+    for (let lead of leads) {
+      try {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: 1000,
+            messages: [{
+              role: 'user',
+              content: `You are a lead qualification AI. Return ONLY valid JSON, no markdown, no backticks.
+
+Lead:
+- Name: ${lead.name}
+- Handle: @${lead.handle}
+- Bio: ${lead.bio}
+- Tweet: "${lead.tweet}"
+- Followers: ${lead.followers}
+
+My service: ${offer}
+
+Return:
+{
+  "score": <0-100 number>,
+  "tags": ["tag1","tag2"],
+  "industry": "industry string",
+  "dm": "personalized outreach message — ${dmPrompt}"
+}`
+            }]
+          })
+        });
+        const data = await res.json();
+        const text = (data.content?.[0]?.text || '{}').replace(/```json|```/g,'').trim();
+        const parsed = JSON.parse(text);
+        lead.painScore = parsed.score ?? lead.painScore;
+        lead.tags = parsed.tags ?? lead.tags;
+        lead.industry = parsed.industry ?? lead.industry;
+        lead.dmDraft = parsed.dm ?? '';
+      } catch(e) {
+        lead.dmDraft = `Hey ${lead.name.split(' ')[0]}, saw your tweet — that's exactly the kind of problem I solve. I build AI automation tools for businesses. Worth a quick chat?`;
+      }
+    }
+    document.getElementById('m-dm').textContent = leads.filter(l => l.dmDraft).length;
+  }
+
+  function updateMetrics() {
+    document.getElementById('m-found').textContent = leads.length;
+    document.getElementById('m-hq').textContent = leads.filter(l => l.painScore >= 70).length;
+    document.getElementById('m-notion').textContent = notionPushed.size;
+  }
+
+  // ── LEADS RENDER ──
+  function renderLeads() {
+    const container = document.getElementById('leads-container');
+    const scoreMin = parseInt(document.getElementById('f-score').value) || 0;
+    const dmFilter = document.getElementById('f-dm').value;
+    let filtered = leads.filter(l => l.painScore >= scoreMin && (dmFilter === 'all' || l.dmOpen));
+
+    if (!filtered.length) {
+      container.innerHTML = `<div class="empty"><div class="empty-icon">🎯</div><div class="empty-title">No leads match filters</div><div class="empty-sub">Try adjusting the filters above</div></div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(lead => {
+      const [col, colBg] = COLORS[lead.id % COLORS.length];
+      const initials = lead.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const scoreCol = lead.painScore >= 70 ? 'var(--green)' : lead.painScore >= 50 ? 'var(--amber)' : 'var(--text3)';
+      const pushed = notionPushed.has(lead.id);
+      const status = crmStatuses[lead.id] || 'New';
+      return `
+      <div class="lead-card" id="lc-${lead.id}">
+        <div class="lead-header">
+          <div class="avatar" style="background:${colBg}; color:${col};">${initials}</div>
+          <div class="lead-info">
+            <div class="lead-name">${lead.name} <span style="color:var(--text3); font-weight:400; font-size:12px;">@${lead.handle}</span></div>
+            <div class="lead-stats">${lead.followers.toLocaleString()} followers · ${lead.industry || '—'}</div>
+            <div class="badges">
+              ${lead.tags.map(t => `<span class="badge badge-blue">${t}</span>`).join('')}
+              ${lead.dmOpen ? '<span class="badge badge-green">DM open</span>' : '<span class="badge badge-gray">DM closed</span>'}
+              ${pushed ? `<span class="notion-badge">In Notion</span>` : ''}
+            </div>
+          </div>
+          <div class="score-display">
+            <div class="score-num" style="color:${scoreCol}">${lead.painScore}</div>
+            <div class="score-label">lead score</div>
+          </div>
+        </div>
+        <div class="tweet-box">
+          <div class="tweet-label">Their tweet</div>
+          ${lead.tweet}
+        </div>
+        ${lead.bio ? `<div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Bio: ${lead.bio}</div>` : ''}
+        <div class="dm-draft" id="dm-${lead.id}">
+          <div style="font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em;">AI-drafted DM — edit before sending</div>
+          <textarea id="dmt-${lead.id}" rows="4" style="width:100%">${lead.dmDraft}</textarea>
+          <div class="dm-actions">
+            <a href="https://twitter.com/messages/compose?text=${encodeURIComponent(lead.dmDraft)}" target="_blank">Open Twitter DMs</a>
+            <button onclick="copyDM(${lead.id})">Copy text</button>
+          </div>
+        </div>
+        <div class="lead-actions">
+          <button onclick="toggleDM(${lead.id})">View DM</button>
+          <a href="https://twitter.com/${lead.handle}" target="_blank" style="font-size:12px;padding:6px 14px;text-decoration:none;color:var(--text2);border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--bg3);">Profile</a>
+          <div class="spacer"></div>
+          <button onclick="pushToNotion(${lead.id})" style="color:var(--purple);border-color:rgba(167,139,250,0.3);" ${pushed?'disabled':''}>
+            ${pushed ? 'In Notion ✓' : 'Push to Notion'}
+          </button>
+          <button onclick="removeLead(${lead.id})" style="color:var(--text3);">Dismiss</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function toggleDM(id) {
+    const box = document.getElementById('dm-' + id);
+    box.style.display = box.style.display === 'block' ? 'none' : 'block';
+  }
+  function copyDM(id) {
+    const text = document.getElementById('dmt-' + id).value;
+    navigator.clipboard.writeText(text).catch(()=>{});
+    toast('DM copied to clipboard');
+  }
+  function removeLead(id) {
+    leads = leads.filter(l => l.id !== id);
+    updateMetrics(); renderLeads();
+  }
+
+  // ── NOTION ──
+  async function pushToNotion(id) {
+    const lead = leads.find(l => l.id === id);
+    if (!lead) return;
+    const token = localStorage.getItem('oe_notion_token');
+    const dbId = localStorage.getItem('oe_notion_db');
+    if (!token || !dbId) { toast('Add Notion token + DB ID in Config first'); return; }
+
+    const dm = document.getElementById('dmt-' + id)?.value || lead.dmDraft;
+    const status = crmStatuses[id] || 'New';
+
+    try {
+      const resp = await fetch('/api/notion-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, dbId, lead, dm, status })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        notionPageIds[id] = data.pageId;
+        notionPushed.add(id);
+        crmStatuses[id] = 'New';
+        document.getElementById('m-notion').textContent = notionPushed.size;
+        toast(`${lead.name} pushed to Notion CRM`);
+        renderLeads();
+        renderCRM();
+      } else {
+        const err = await resp.json();
+        toast('Notion error: ' + (err.message || 'check token/DB ID'));
+      }
+    } catch(e) {
+      toast('Could not reach Notion API. Check your token and DB ID.');
+    }
+  }
+
+  async function pushAllToNotion() {
+    const unpushed = leads.filter(l => !notionPushed.has(l.id));
+    if (!unpushed.length) { toast('All leads already pushed'); return; }
+    for (const lead of unpushed) await pushToNotion(lead.id);
+    toast(`Pushed ${unpushed.length} leads to Notion`);
+  }
+
+  // ── CRM ──
+  function renderCRM() {
+    const tbody = document.getElementById('crm-tbody');
+    const all = leads.filter(l => notionPushed.has(l.id));
+    if (!all.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:40px;">Push leads to Notion to see them here.</td></tr>';
+      return;
+    }
+    const statusOpts = ['New','DM Sent','Replied','Interested','Not interested','Closed'];
+    tbody.innerHTML = all.map(lead => {
+      const [col,colBg] = COLORS[lead.id % COLORS.length];
+      const initials = lead.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const scoreCol = lead.painScore >= 70 ? 'var(--green)' : lead.painScore >= 50 ? 'var(--amber)' : 'var(--text3)';
+      const current = crmStatuses[lead.id] || 'New';
+      const pageId = notionPageIds[lead.id];
+      return `<tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="avatar" style="width:32px;height:32px;font-size:11px;background:${colBg};color:${col};">${initials}</div>
+            <div>
+              <div style="font-size:13px;font-weight:500;">${lead.name}</div>
+              <div style="font-size:11px;color:var(--text3);">@${lead.handle}</div>
+            </div>
+          </div>
+        </td>
+        <td><span style="font-size:14px;font-weight:600;color:${scoreCol}">${lead.painScore}</span></td>
+        <td style="color:var(--text2);font-size:12px;">${lead.industry || '—'}</td>
+        <td><span style="font-size:11px;color:${lead.dmOpen?'var(--green)':'var(--text3)'};">${lead.dmOpen?'Open':'Closed'}</span></td>
+        <td>
+          <select class="status-select" onchange="updateStatus(${lead.id}, this.value, '${pageId||''}')">
+            ${statusOpts.map(s=>`<option ${s===current?'selected':''}>${s}</option>`).join('')}
+          </select>
+        </td>
+        <td>${pageId ? `<a href="https://notion.so/${pageId.replace(/-/g,'')}" target="_blank" style="color:var(--purple);font-size:12px;text-decoration:none;">View →</a>` : '<span style="color:var(--text3);font-size:12px;">—</span>'}</td>
+        <td><a href="https://twitter.com/${lead.handle}" target="_blank" style="color:var(--accent);font-size:12px;text-decoration:none;">Twitter</a></td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function updateStatus(id, status, pageId) {
+    crmStatuses[id] = status;
+    if (!pageId) return;
+    const token = localStorage.getItem('oe_notion_token');
+    if (!token) return;
+    try {
+      await fetch('/api/notion-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, pageId, status })
+      });
+      toast(`Status updated: ${status}`);
+    } catch(e) {}
+  }
+
+  // ── EXPORT ──
+  function exportCSV() {
+    if (!leads.length) { toast('No leads to export'); return; }
+    const headers = ['Name','Handle','Followers','Industry','Score','DM Open','Tags','Tweet','DM Draft','Status'];
+    const rows = leads.map(l => [
+      l.name, '@'+l.handle, l.followers, l.industry, l.painScore,
+      l.dmOpen?'Yes':'No', l.tags.join('; '),
+      `"${l.tweet.replace(/"/g,'""')}"`,
+      `"${(l.dmDraft||'').replace(/"/g,'""')}"`,
+      crmStatuses[l.id]||'New'
+    ]);
+    const csv = [headers,...rows].map(r=>r.join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    a.download = 'leads_' + new Date().toISOString().slice(0,10) + '.csv';
+    a.click();
+    toast('CSV downloaded');
+  }
+
+  // ── TOAST ──
+  function toast(msg, duration=2500) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(()=>{ t.style.display='none'; }, duration);
+  }
+
+  // ── INIT ──
+  renderKeywords();
+  loadConfig();
+</script>
+</body>
+</html>
